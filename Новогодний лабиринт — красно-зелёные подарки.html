@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Новогодний лабиринт — 50 уровней</title>
+<style>
+  :root{
+    --bg:#000000; --panel:#131313; --panel2:#1d1d1d; --line:#3a3a3a;
+    --text:#eef4ff; --muted:#9db4d6; --amber:#f2b134; --green:#59c26f; --red:#e05252;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:radial-gradient(1200px 520px at 50% -120px, #2b2200 0%, var(--bg) 62%); color:var(--text);
+    font-family:"PT Sans",Arial,sans-serif; font-size:16px; line-height:1.5;
+    min-height:100vh;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:24px 16px 48px}
+  .garland{display:flex; justify-content:center; gap:10px; margin-bottom:16px}
+  .garland span{width:10px; height:10px; border-radius:50%; animation:tw 1.6s ease-in-out infinite alternate}
+  .garland span:nth-child(2n){animation-delay:.4s}
+  .garland span:nth-child(3n){animation-delay:.9s}
+  .garland span:nth-child(4n){animation-delay:1.2s}
+  .c1{background:#e05252; box-shadow:0 0 9px 2px rgba(224,82,82,.7)}
+  .c2{background:#f2b134; box-shadow:0 0 9px 2px rgba(242,177,52,.7)}
+  .c3{background:#59c26f; box-shadow:0 0 9px 2px rgba(89,194,111,.7)}
+  .c4{background:#5aa7e0; box-shadow:0 0 9px 2px rgba(90,167,224,.7)}
+  @keyframes tw{from{opacity:.3; transform:scale(.85)} to{opacity:1; transform:scale(1)}}
+  #snow{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:60}
+  @media (prefers-reduced-motion: reduce){
+    .garland span{animation:none}
+    #snow{display:none}
+  }
+  header{display:flex; align-items:center; gap:14px; margin-bottom:18px}
+  header svg{flex:none}
+  h1{font-size:26px; margin:0; letter-spacing:.5px}
+  h1 small{display:block; font-size:13px; color:var(--muted); font-weight:400}
+  main{position:relative}
+  section{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px}
+  .hidden{display:none !important}
+  .lead{margin:0 0 16px; color:var(--muted)}
+  .lvls{display:flex; flex-direction:column; gap:10px; margin-bottom:16px}
+  .lvl{
+    display:flex; align-items:center; gap:12px; justify-content:flex-start;
+    background:var(--panel2); border:1px solid var(--line); border-left:5px solid var(--amber);
+    border-radius:10px; color:var(--text); font:inherit; padding:13px 16px; cursor:pointer;
+    transition:transform .18s, border-color .18s, background .18s, box-shadow .18s;
+    text-align:left; position:relative;
+  }
+  .lvl:hover:not(:disabled){transform:translateX(8px); border-color:var(--amber);
+    background:#2b2b2b; box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  .lvl:focus-visible{outline:2px solid var(--amber); outline-offset:2px}
+  .lvl:disabled{opacity:.45; cursor:not-allowed; border-left-color:var(--line)}
+  .lvl .num{width:28px; height:28px; flex:none; border-radius:50%; background:var(--amber); color:#1a1408;
+    font-weight:bold; display:flex; align-items:center; justify-content:center}
+  .lvl:disabled .num{background:var(--line); color:var(--muted)}
+  .lvl .nm{display:flex; flex-direction:column; gap:2px}
+  .lvl .nm b{font-size:16px}
+  .lvl .nm span{font-size:12px; color:var(--muted)}
+  .lvl .rec{margin-left:auto; flex:none; font-size:12px; color:var(--green);
+    border:1px solid rgba(89,194,111,.5); border-radius:20px; padding:3px 10px}
+  .lvl:disabled .rec{display:none}
+  .menu-title{display:flex; align-items:center; gap:10px; margin:2px 0 14px; font-size:20px}
+  .menu-title svg{flex:none; animation:spin 9s linear infinite}
+  .menu-title svg:last-child{animation-direction:reverse}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){
+    .menu-title svg{animation:none}
+  }
+  .hint{font-size:14px; color:var(--muted)}
+  .hint kbd{background:var(--panel2); border:1px solid var(--line); border-bottom-width:2px;
+    border-radius:5px; padding:1px 7px; font-family:inherit; font-size:13px}
+  .hud{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-bottom:12px; font-size:15px}
+  .hud b{color:var(--amber)}
+  .hud .spacer{flex:1}
+  button.act{
+    font:inherit; background:var(--panel2); color:var(--text); border:1px solid var(--line);
+    border-radius:9px; padding:8px 14px; cursor:pointer; transition:border-color .15s, transform .15s;
+  }
+  button.act:hover{border-color:var(--amber); transform:translateY(-1px)}
+  button.act:focus-visible{outline:2px solid var(--amber); outline-offset:2px}
+  #cv{display:block; width:100%; max-width:660px; margin:0 auto; border-radius:10px;
+    border:1px solid var(--amber); background:#000000}
+  #snow{position:fixed; inset:0; width:100vw; height:100vh; background:transparent;
+    pointer-events:none; z-index:60}
+  .dpad{display:grid; grid-template-columns:repeat(3,64px); grid-template-rows:repeat(2,56px);
+    gap:8px; justify-content:center; margin-top:14px}
+  .dpad button{
+    background:var(--panel2); border:1px solid var(--line); border-radius:10px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; color:var(--text);
+    transition:background .1s; touch-action:none;
+  }
+  .dpad button:active{background:#3d3d3d}
+  .dpad .d-up{grid-column:2; grid-row:1}
+  .dpad .d-left{grid-column:1; grid-row:2}
+  .dpad .d-down{grid-column:2; grid-row:2}
+  .dpad .d-right{grid-column:3; grid-row:2}
+  #overlay{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(10,12,18,.72); border-radius:14px; z-index:5;
+  }
+  .panel{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:26px 30px; max-width:380px; text-align:center;
+  }
+  .panel h2{margin:0 0 8px; font-size:22px}
+  .panel p{margin:0 0 18px; color:var(--muted)}
+  .panel p b{color:var(--amber)}
+  .panel .row{display:flex; gap:10px; justify-content:center; flex-wrap:wrap}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="wrap">
+  <div class="garland" aria-hidden="true">
+    <span class="c1"></span><span class="c2"></span><span class="c3"></span><span class="c4"></span><span class="c1"></span><span class="c2"></span><span class="c3"></span><span class="c4"></span><span class="c1"></span>
+  </div>
+  <header>
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+      <rect x="2" y="2" width="40" height="40" rx="8" fill="#10213c" stroke="#2d4a75" stroke-width="2"/>
+      <path d="M22 9l6 8h-4l6 8H14l6-8h-4z" fill="#2e9e5b"/>
+      <rect x="20" y="25" width="4" height="7" rx="1" fill="#7a4a24"/>
+      <circle cx="22" cy="7" r="2.4" fill="#f2b134"/>
+    </svg>
+    <h1>Новогодний лабиринт<small>собери подарки и добеги до ёлки</small></h1>
+  </header>
+  <main>
+    <section id="menu">
+      <h2 class="menu-title">
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><g stroke="#9cc4ee" stroke-width="1.6" stroke-linecap="round"><path d="M11 2v18M2 11h18M4.2 4.2l13.6 13.6M17.8 4.2L4.2 17.8"/></g></svg>
+        Выбирай уровень
+        <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><g stroke="#9cc4ee" stroke-width="1.6" stroke-linecap="round"><path d="M11 2v18M2 11h18M4.2 4.2l13.6 13.6M17.8 4.2L4.2 17.8"/></g></svg>
+      </h2>
+      <p class="lead">Собирай подарки и добирайся до светящейся ёлки. С каждым уровнем лабиринт больше, а подарков больше.</p>
+      <div class="lvls" id="lvls"></div>
+      <div class="hint">Управление: <kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> или <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. На телефоне — кнопки под лабиринтом.</div>
+    </section>
+
+    <section id="game" class="hidden">
+      <div class="hud">
+        <span id="hud-level"></span>
+        <span>Подарки: <b id="hud-coins">0/0</b></span>
+        <span>Время: <b id="hud-time">00:00</b></span>
+        <span class="spacer"></span>
+        <button class="act" id="btn-restart" type="button">Заново</button>
+        <button class="act" id="btn-menu" type="button">Меню</button>
+      </div>
+      <canvas id="cv" width="660" height="660"></canvas>
+      <div class="dpad" id="dpad">
+        <button type="button" class="d-up" data-d="0" aria-label="Вверх">
+          <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 4l6 8H4z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="d-left" data-d="3" aria-label="Влево">
+          <svg width="20" height="20" viewBox="0 0 20 20"><path d="M4 10l8-6v12z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="d-down" data-d="2" aria-label="Вниз">
+          <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 16l-6-8h12z" fill="currentColor"/></svg>
+        </button>
+        <button type="button" class="d-right" data-d="1" aria-label="Вправо">
+          <svg width="20" height="20" viewBox="0 0 20 20"><path d="M16 10l-8 6V4z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <div id="overlay" class="hidden">
+      <div class="panel">
+        <h2 id="ov-title"></h2>
+        <p id="ov-text"></p>
+        <div class="row" id="ov-btns"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+"use strict";
+const LEVELS = [
+  {name:"Заснеженный двор",      cols:8,  rows:8,  coins:3},
+  {name:"Зимний лес",            cols:10, rows:10, coins:5},
+  {name:"Ледяные пещеры",        cols:12, rows:12, coins:6},
+  {name:"Замёрзшие каналы",      cols:14, rows:14, coins:8},
+  {name:"Дальние сугробы",       cols:16, rows:16, coins:10},
+  {name:"Еловая роща",           cols:17, rows:17, coins:11},
+  {name:"Горнолыжный спуск",     cols:18, rows:18, coins:12},
+  {name:"Снежная крепость",      cols:19, rows:19, coins:12},
+  {name:"Замёрзшее озеро",       cols:20, rows:20, coins:13},
+  {name:"Волшебная поляна",      cols:20, rows:20, coins:14},
+  {name:"Каток у ёлки",          cols:21, rows:21, coins:15},
+  {name:"Лыжня в чаще",          cols:21, rows:21, coins:16},
+  {name:"Тропа к Санте",         cols:22, rows:22, coins:16},
+  {name:"Метель у залива",       cols:22, rows:22, coins:17},
+  {name:"Хрустальный бор",       cols:23, rows:23, coins:18},
+  {name:"Снежный вихрь",         cols:23, rows:23, coins:19},
+  {name:"Гирляндный переулок",   cols:24, rows:24, coins:20},
+  {name:"Ледник Гудвина",        cols:24, rows:24, coins:21},
+  {name:"Тундровый перевал",     cols:25, rows:25, coins:22},
+  {name:"Сосулькиный лабиринт",  cols:25, rows:25, coins:23},
+  {name:"Полночный лес",         cols:26, rows:26, coins:24},
+  {name:"Замёрзшие врата",       cols:26, rows:26, coins:25},
+  {name:"Снежная буря",          cols:27, rows:27, coins:26},
+  {name:"Волчья тропа",          cols:27, rows:27, coins:26},
+  {name:"Ледяная крепость",      cols:28, rows:28, coins:27},
+  {name:"Полярное сияние",       cols:28, rows:28, coins:28},
+  {name:"Лапландия",             cols:29, rows:29, coins:29},
+  {name:"Двор Санта-Клауса",     cols:29, rows:29, coins:30},
+  {name:"Великий хоровод",       cols:30, rows:30, coins:31},
+  {name:"Врата Нового года",     cols:30, rows:30, coins:33},
+  {name:"Ледяные чертоги",       cols:30, rows:30, coins:34},
+  {name:"Хрустальные галереи",   cols:31, rows:31, coins:35},
+  {name:"Зимний дворец",         cols:31, rows:31, coins:36},
+  {name:"Тайники зимы",          cols:32, rows:32, coins:37},
+  {name:"Заколдованный лес",     cols:32, rows:32, coins:38},
+  {name:"Снежная цитадель",      cols:33, rows:33, coins:39},
+  {name:"Ледяная корона",        cols:33, rows:33, coins:40},
+  {name:"Волшебный лабиринт",    cols:34, rows:34, coins:41},
+  {name:"Последний рубеж",       cols:34, rows:34, coins:42},
+  {name:"Новогоднее наследие",   cols:35, rows:35, coins:43},
+  {name:"Северное сияние",       cols:35, rows:35, coins:44},
+  {name:"Замёрзший водопад",     cols:35, rows:35, coins:45},
+  {name:"Тропа оленей",          cols:36, rows:36, coins:45},
+  {name:"Полярная станция",      cols:36, rows:36, coins:46},
+  {name:"Морозные врата",        cols:36, rows:36, coins:47},
+  {name:"Снежный исполин",       cols:37, rows:37, coins:47},
+  {name:"Тайга Санты",           cols:37, rows:37, coins:48},
+  {name:"Хрустальная бездна",    cols:37, rows:37, coins:49},
+  {name:"Девятый вал метели",    cols:38, rows:38, coins:50},
+  {name:"Звезда новогоднего неба", cols:38, rows:38, coins:50}
+];
+const D = [[0,-1,0],[1,0,1],[0,1,2],[-1,0,3]]; // dx, dy, wall index
+const DIR_CODE = {ArrowUp:0, ArrowRight:1, ArrowDown:2, ArrowLeft:3, KeyW:0, KeyD:1, KeyS:2, KeyA:3};
+const KEY_OF = ["ArrowUp","ArrowRight","ArrowDown","ArrowLeft"];
+const MOVE_MS = 80;
+
+const G = {
+  state:"menu", level:0, cols:0, rows:0, cells:null, exit:null,
+  player:null, coins:[], coinsGot:0,
+  elapsed:0, totalScore:0, held:[]
+};
+let unlocked = 0, bests = {};
+try { unlocked = Math.min(LEVELS.length-1, parseInt(localStorage.getItem("mazeUnlocked")||"0",10)||0); } catch(e){}
+try { bests = JSON.parse(localStorage.getItem("mazeBest")||"{}") || {}; } catch(e){ bests = {}; }
+const fmtTime = v => String(Math.floor(v/60)).padStart(2,"0") + ":" + String(v%60).padStart(2,"0");
+
+const el = id => document.getElementById(id);
+const cellAt = (x,y) => G.cells[y*G.cols+x];
+
+function genMaze(cols, rows){
+  const cells = Array.from({length:cols*rows}, () => ({w:[true,true,true,true], v:false}));
+  const stack = [[0,0]];
+  cells[0].v = true;
+  while(stack.length){
+    const [x,y] = stack[stack.length-1];
+    const opts = D.filter(([dx,dy]) => {
+      const nx=x+dx, ny=y+dy;
+      return nx>=0 && ny>=0 && nx<cols && ny<rows && !cells[ny*cols+nx].v;
+    });
+    if(!opts.length){ stack.pop(); continue; }
+    const [dx,dy,wi] = opts[Math.floor(Math.random()*opts.length)];
+    const wo = (wi+2)%4; // противоположная сторона той же стенки у соседа
+    const c = cells[y*cols+x], n = cells[(y+dy)*cols + x+dx];
+    c.w[wi]=false; n.w[wo]=false; n.v=true;
+    stack.push([x+dx, y+dy]);
+  }
+  // немного петель, чтобы лабиринт был живее
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    const c = cells[y*cols+x];
+    if(c.w.filter(Boolean).length===3 && Math.random()<0.35){
+      // иногда открываем закрытую стену к соседу — получаются петли
+      const cand=[];
+      for(let i=0;i<4;i++){
+        if(!c.w[i]) continue;
+        const nx=x+D[i][0], ny=y+D[i][1];
+        if(nx>=0&&ny>=0&&nx<cols&&ny<rows) cand.push(i);
+      }
+      if(cand.length){
+        const i = cand[Math.floor(Math.random()*cand.length)];
+        c.w[i]=false;
+        cells[(y+D[i][1])*cols + x+D[i][0]].w[(i+2)%4]=false;
+      }
+    }
+  }
+  return cells;
+}
+
+function bfsDist(sx, sy){
+  const dist = new Array(G.cols*G.rows).fill(-1);
+  dist[sy*G.cols+sx]=0;
+  const q=[[sx,sy]];
+  for(let h=0; h<q.length; h++){
+    const [x,y]=q[h], d=dist[y*G.cols+x];
+    for(let i=0;i<4;i++){
+      if(cellAt(x,y).w[i]) continue;
+      const nx=x+D[i][0], ny=y+D[i][1], j=ny*G.cols+nx;
+      if(dist[j]===-1){ dist[j]=d+1; q.push([nx,ny]); }
+    }
+  }
+  return dist;
+}
+
+function startLevel(n){
+  const L = LEVELS[n];
+  G.level=n; G.cols=L.cols; G.rows=L.rows; G.cells=genMaze(L.cols,L.rows);
+  const dist = bfsDist(0,0);
+  let far=0, fi=1;
+  for(let i=1;i<dist.length;i++) if(dist[i]>far){ far=dist[i]; fi=i; }
+  G.exit = {x: fi%L.cols, y: Math.floor(fi/L.cols)};
+
+  const pool=[];
+  for(let i=0;i<dist.length;i++){
+    if(i===0 || i===fi || dist[i]<2) continue;
+    pool.push(i);
+  }
+  for(let i=pool.length-1;i>0;i--){ // перемешиваем
+    const j=Math.floor(Math.random()*(i+1));
+    [pool[i],pool[j]]=[pool[j],pool[i]];
+  }
+  G.coins = pool.slice(0, L.coins).map(i=>({x:i%L.cols, y:Math.floor(i/L.cols), got:false}));
+  G.coinsGot=0;
+
+  G.player = {x:0, y:0, px:0, py:0, moving:false, moveEnd:0};
+  G.elapsed=0; G.held=[];
+  G.stars = Array.from({length: G.cols*G.rows}, () => ({
+    x: Math.random(), y: Math.random(), r: 1 + Math.random()*1.4
+  }));
+  G.state="playing";
+  el("menu").classList.add("hidden");
+  el("game").classList.remove("hidden");
+  el("overlay").classList.add("hidden");
+  el("hud-level").textContent = "Уровень " + (n+1) + ": " + L.name;
+  updateHud();
+}
+
+function updateHud(){
+  el("hud-coins").textContent = G.coinsGot + "/" + G.coins.length;
+  const s = Math.floor(G.elapsed/1000);
+  el("hud-time").textContent = String(Math.floor(s/60)).padStart(2,"0") + ":" + String(s%60).padStart(2,"0");
+}
+
+function flushMoves(now){
+  const p=G.player;
+  if(p.moving && now>=p.moveEnd) p.moving=false;
+}
+
+function tryMove(dir){
+  const p=G.player;
+  flushMoves(performance.now());
+  if(G.state!=="playing" || dir===undefined) return;
+  if(p.moving){ p.queued = dir; return; }
+  const nx=p.x+D[dir][0], ny=p.y+D[dir][1];
+  if(cellAt(p.x,p.y).w[dir]) return;          // стенка текущей клетки
+  if(nx<0||ny<0||nx>=G.cols||ny>=G.rows) return; // страховка границ
+  if(cellAt(nx,ny).w[(dir+2)%4]) return;      // стенка соседа (двойная проверка)
+  p.moving=true; p.moveEnd=performance.now()+MOVE_MS;
+  p.x=nx; p.y=ny;
+  const c = G.coins.find(c=>!c.got && c.x===p.x && c.y===p.y);
+  if(c){ c.got=true; G.coinsGot++; }
+  updateHud();
+  if(p.x===G.exit.x && p.y===G.exit.y) win();
+}
+
+function win(){
+  G.state="won";
+  G.totalScore += G.coinsGot*10;
+  if(G.level+1 > unlocked){
+    unlocked = G.level+1;
+    try{ localStorage.setItem("mazeUnlocked", String(unlocked)); }catch(e){}
+  }
+  const last = G.level === LEVELS.length-1;
+  const s = Math.floor(G.elapsed/1000);
+  const fmt = v => String(Math.floor(v/60)).padStart(2,"0") + ":" + String(v%60).padStart(2,"0");
+  let newRec = false;
+  const key = String(G.level);
+  if(bests[key]===undefined || s < bests[key]){
+    bests[key] = s; newRec = true;
+    try{ localStorage.setItem("mazeBest", JSON.stringify(bests)); }catch(e){}
+  }
+  showOverlay(last ? "Новогоднее чудо! С Новым годом!" : "Уровень пройден!",
+    "Время: <b>" + fmt(s) + "</b>" + (newRec ? " — <b>новый рекорд!</b>" : "") +
+    "<br>Подарки: <b>" + G.coinsGot + "/" + G.coins.length + "</b> · Очки: <b>" + G.totalScore + "</b>",
+    last ? [["В меню", () => goMenu()]]
+         : [["Дальше", () => startLevel(G.level+1)], ["В меню", () => goMenu()]]);
+}
+
+function showOverlay(title, text, buttons){
+  el("ov-title").textContent = title;
+  el("ov-text").innerHTML = text;
+  const box = el("ov-btns");
+  box.textContent = "";
+  buttons.forEach(([label, fn]) => {
+    const b = document.createElement("button");
+    b.className="act"; b.type="button"; b.textContent=label;
+    b.addEventListener("click", fn);
+    box.appendChild(b);
+  });
+  el("overlay").classList.remove("hidden");
+}
+
+function goMenu(){
+  G.state="menu";
+  el("game").classList.add("hidden");
+  el("overlay").classList.add("hidden");
+  el("menu").classList.remove("hidden");
+  buildMenu();
+}
+
+function buildMenu(){
+  const box = el("lvls");
+  box.textContent = "";
+  LEVELS.forEach((L,i)=>{
+    const b=document.createElement("button");
+    b.className="lvl"; b.type="button";
+    if(i>unlocked){
+      b.disabled=true;
+      b.innerHTML = '<span class="num"><svg width="13" height="13" viewBox="0 0 13 13"><rect x="2" y="5.5" width="9" height="6.5" rx="1.5" fill="currentColor"/><path d="M4 5.5V4a2.5 2.5 0 0 1 5 0v1.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></span>';
+      const nm=document.createElement("span"); nm.className="nm";
+      const t=document.createElement("b"); t.textContent=L.name;
+      const s=document.createElement("span"); s.textContent="закрыто";
+      nm.appendChild(t); nm.appendChild(s); b.appendChild(nm);
+    } else {
+      b.innerHTML = '<span class="num">' + (i+1) + '</span>';
+      const nm=document.createElement("span"); nm.className="nm";
+      const t=document.createElement("b"); t.textContent=L.name;
+      const s=document.createElement("span");
+      s.textContent=L.cols+"×"+L.rows+" · подарков: "+L.coins;
+      nm.appendChild(t); nm.appendChild(s); b.appendChild(nm);
+      const rec = bests[String(i)];
+      if(rec !== undefined){
+        const r=document.createElement("span"); r.className="rec";
+        r.textContent = "рекорд " + fmtTime(rec);
+        b.appendChild(r);
+      }
+      b.addEventListener("click", ()=>startLevel(i));
+    }
+    box.appendChild(b);
+  });
+}
+
+// --- отрисовка ---
+const cv = el("cv");
+const ctx = cv.getContext("2d");
+const smooth = (v, t, dt) => v + (t-v)*(1-Math.exp(-dt/45));
+
+function strokeWalls(cs, w, ox, oy){
+  ctx.beginPath();
+  for(let y=0;y<G.rows;y++) for(let x=0;x<G.cols;x++){
+    const c=G.cells[y*G.cols+x], X=x*cs+ox, Y=y*cs+oy;
+    if(c.w[0]){ ctx.moveTo(X,Y); ctx.lineTo(X+cs,Y); }
+    if(c.w[3]){ ctx.moveTo(X,Y); ctx.lineTo(X,Y+cs); }
+    if(x===G.cols-1 && c.w[1]){ ctx.moveTo(X+cs,Y); ctx.lineTo(X+cs,Y+cs); }
+    if(y===G.rows-1 && c.w[2]){ ctx.moveTo(X,Y+cs); ctx.lineTo(X+cs,Y+cs); }
+  }
+  ctx.stroke();
+}
+
+function draw(now, dt){
+  ctx.fillStyle="#000000"; ctx.fillRect(0,0,cv.width,cv.height);
+  if(G.state==="menu" || !G.cells) return;
+  // снежинки-звёзды на полу
+  ctx.fillStyle="rgba(255,225,130,.25)";
+  G.stars.forEach(s=>{
+    ctx.beginPath(); ctx.arc(s.x*cv.width, s.y*cv.height, s.r, 0, Math.PI*2); ctx.fill();
+  });
+  const cs = cv.width/G.cols, w=Math.max(3, cs*0.09);
+  ctx.lineCap="round";
+  // чёрно-жёлтые стены
+  ctx.strokeStyle="#ffd21f"; ctx.lineWidth=w;
+  strokeWalls(cs, w, 0, 0);
+  ctx.strokeStyle="rgba(255,238,140,.9)"; ctx.lineWidth=w*0.45;
+  strokeWalls(cs, w*0.45, 0, -w*0.28);
+
+  // ёлка-выход со светящимся ореолом
+  const ex=(G.exit.x+0.5)*cs, ey=(G.exit.y+0.5)*cs, s=cs*0.9,
+        gl=0.16+0.12*Math.sin(now/300);
+  const grad=ctx.createRadialGradient(ex,ey,0,ex,ey,s*1.1);
+  grad.addColorStop(0, "rgba(110,240,160,"+gl.toFixed(3)+")");
+  grad.addColorStop(1, "rgba(110,240,160,0)");
+  ctx.fillStyle=grad;
+  ctx.beginPath(); ctx.arc(ex,ey,s*1.1,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#7a4a24";
+  ctx.fillRect(ex-s*0.07, ey+s*0.16, s*0.14, s*0.24);
+  ctx.fillStyle="#2e9e5b";
+  [[-0.34,0.28],[-0.10,0.40],[0.14,0.52]].forEach(t=>{
+    ctx.beginPath();
+    ctx.moveTo(ex, ey+s*t[0]);
+    ctx.lineTo(ex+s*t[1], ey+s*(t[0]+0.30));
+    ctx.lineTo(ex-s*t[1], ey+s*(t[0]+0.30));
+    ctx.closePath(); ctx.fill();
+  });
+  ctx.fillStyle="#f2b134";
+  ctx.beginPath(); ctx.arc(ex, ey-s*0.42, s*0.07, 0, Math.PI*2); ctx.fill();
+
+  // подарки вместо монет
+  G.coins.forEach(c=>{
+    if(c.got) return;
+    const gx=(c.x+0.5)*cs, gy=(c.y+0.5)*cs,
+          k=1+0.07*Math.sin(now/250+c.x), gs=cs*0.34*k;
+    ctx.fillStyle=((c.x+c.y)%2) ? "#d93a3a" : "#2f9e44";
+    ctx.fillRect(gx-gs, gy-gs*0.85, gs*2, gs*1.7);
+    ctx.fillStyle=((c.x+c.y)%2) ? "#2f9e44" : "#d93a3a";
+    ctx.fillRect(gx-gs*0.17, gy-gs*0.85, gs*0.34, gs*1.7);
+    ctx.fillRect(gx-gs, gy-gs*0.30, gs*2, gs*0.28);
+    ctx.beginPath();
+    ctx.arc(gx-gs*0.15, gy-gs*0.92, gs*0.15, 0, Math.PI*2);
+    ctx.arc(gx+gs*0.15, gy-gs*0.92, gs*0.15, 0, Math.PI*2); ctx.fill();
+  });
+
+  // игрок — Дед Мороз
+  const p=G.player, cx=(p.px+0.5)*cs, cy=(p.py+0.5)*cs, r=cs*0.28;
+  ctx.fillStyle="#d94545";
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle="#ffffff";
+  ctx.beginPath(); ctx.arc(cx, cy+r*0.28, r*0.68, 0, Math.PI); ctx.closePath(); ctx.fill();
+  ctx.fillStyle="#f6cfa4";
+  ctx.beginPath(); ctx.arc(cx, cy-r*0.12, r*0.5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle="#22262e";
+  ctx.beginPath(); ctx.arc(cx-r*0.18, cy-r*0.20, r*0.09, 0, Math.PI*2);
+  ctx.arc(cx+r*0.18, cy-r*0.20, r*0.09, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle="#d94545";
+  ctx.beginPath();
+  ctx.moveTo(cx-r*0.55, cy-r*0.38);
+  ctx.lineTo(cx+r*0.55, cy-r*0.38);
+  ctx.lineTo(cx+r*0.08, cy-r*1.38);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle="#ffffff";
+  ctx.fillRect(cx-r*0.58, cy-r*0.50, r*1.16, r*0.24);
+  ctx.beginPath(); ctx.arc(cx+r*0.08, cy-r*1.38, r*0.16, 0, Math.PI*2); ctx.fill();
+}
+
+function update(dt){
+  const p=G.player;
+  if(p.moving && performance.now()>=p.moveEnd) p.moving=false;
+  if(!p.moving){
+    const dir = p.queued !== undefined ? p.queued : G.held[0];
+    if(dir !== undefined) tryMove(dir);
+    p.queued = undefined;
+  }
+  p.px = smooth(p.px, p.x, dt);
+  p.py = smooth(p.py, p.y, dt);
+}
+
+let lastTs=0;
+function loop(ts){
+  const dt=Math.min(60, ts-lastTs); lastTs=ts;
+  if(G.state==="playing"){ G.elapsed+=dt; update(dt); updateHud(); }
+  draw(ts, dt);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// --- управление ---
+addEventListener("keydown", e=>{
+  const d=DIR_CODE[e.code];
+  if(d===undefined) return;
+  e.preventDefault();
+  if(!G.held.includes(d)) G.held.push(d);
+  if(G.state==="playing") tryMove(d);
+});
+addEventListener("blur", ()=>{ G.held = []; });
+addEventListener("keyup", e=>{
+  const d=DIR_CODE[e.code];
+  if(d===undefined) return;
+  G.held = G.held.filter(x=>x!==d);
+});
+document.querySelectorAll("#dpad button").forEach(b=>{
+  const d=parseInt(b.dataset.d,10);
+  const on = ev=>{ ev.preventDefault(); if(!G.held.includes(d)) G.held.push(d); tryMove(d); };
+  const off = ()=>{ G.held = G.held.filter(x=>x!==d); };
+  b.addEventListener("pointerdown", on);
+  b.addEventListener("pointerup", off);
+  b.addEventListener("pointerleave", off);
+});
+el("btn-restart").addEventListener("click", ()=>startLevel(G.level));
+el("btn-menu").addEventListener("click", goMenu);
+
+buildMenu();
+window.G = G;
+
+// --- падающий снег ---
+(function(){
+  const sc = document.getElementById("snow"), sctx = sc.getContext("2d");
+  let flakes = [], W = 0, H = 0;
+  function resize(){
+    W = sc.width = innerWidth; H = sc.height = innerHeight;
+    const n = Math.min(140, Math.round(W/9));
+    flakes = Array.from({length:n}, () => ({
+      x: Math.random()*W, y: Math.random()*H,
+      r: 1 + Math.random()*2.4, v: 0.35 + Math.random()*1.1,
+      w: Math.random()*6.28
+    }));
+  }
+  resize();
+  addEventListener("resize", resize);
+  let st = 0;
+  function snowLoop(ts){
+    const dt = Math.min(60, ts-st); st = ts;
+    sctx.clearRect(0,0,W,H);
+    sctx.fillStyle = "rgba(255,255,255,.9)";
+    flakes.forEach(f=>{
+      f.y += f.v*dt/16;
+      f.x += Math.sin(ts/900 + f.w)*0.35;
+      if(f.y > H+4){ f.y = -4; f.x = Math.random()*W; }
+      if(f.x > W+4) f.x = -4; else if(f.x < -4) f.x = W+4;
+      sctx.globalAlpha = 0.35 + f.r/6;
+      sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, Math.PI*2); sctx.fill();
+    });
+    sctx.globalAlpha = 1;
+    requestAnimationFrame(snowLoop);
+  }
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches) requestAnimationFrame(snowLoop);
+})();
+</script>
+</body>
+</html>
