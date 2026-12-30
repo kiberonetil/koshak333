@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Новогодний лабиринт</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b1d3a;color:#fff;font-family:'Segoe UI',Arial,sans-serif;min-height:100%;overflow-x:hidden}
+  #wrap{max-width:820px;margin:0 auto;padding:10px 8px 30px;text-align:center}
+  .garland{display:flex;justify-content:center;gap:10px;margin:6px 0 2px}
+  .bulb{width:12px;height:12px;border-radius:50%;animation:blink 1.6s infinite}
+  @keyframes blink{0%,100%{opacity:1;filter:brightness(1.4)}50%{opacity:.55;filter:brightness(.8)}}
+  @media (prefers-reduced-motion: reduce){.bulb{animation:none}#snow{display:none}}
+  h1{margin:4px 0 2px;color:#ffd75e;text-shadow:0 2px 8px rgba(0,0,0,.6);letter-spacing:1px}
+  #hud{display:flex;justify-content:space-between;gap:6px;font-size:15px;background:rgba(255,255,255,.08);
+       border-radius:10px;padding:6px 10px;margin:8px 0;flex-wrap:wrap}
+  canvas{border-radius:12px;box-shadow:0 0 0 4px rgba(255,255,255,.12),0 8px 30px rgba(0,0,0,.5);background:#0e2547;touch-action:none;max-width:100%}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+           background:rgba(8,20,45,.86);border-radius:12px;z-index:5;padding:16px}
+  .overlay h2{color:#ffd75e;margin:4px 0 10px}
+  .btn{background:linear-gradient(#2c8f3f,#1d6b2d);color:#fff;border:2px solid #ffd75e;border-radius:12px;
+       padding:10px 22px;font-size:17px;cursor:pointer;margin:5px;font-family:inherit}
+  .btn:disabled{opacity:.4;cursor:default}
+  .btn.alt{background:linear-gradient(#2b5d9e,#1c3f70)}
+  #levels{display:flex;flex-direction:column;gap:6px;max-width:340px;margin:6px auto}
+  .lv{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.1);
+      border-radius:10px;padding:8px 12px;font-size:15px}
+  .lv.locked{opacity:.45}
+  .hint{font-size:13px;color:#bcd4f5;margin-top:10px;line-height:1.5}
+  #dpad{display:none;margin:12px auto 0;max-width:210px;user-select:none}
+  @media (pointer:coarse){#dpad{display:block}}
+  .drow{display:flex;justify-content:center;gap:8px;margin:4px 0}
+  .dbtn{width:60px;height:52px;font-size:22px;background:rgba(255,255,255,.15);border:2px solid #7fb2ff;
+        border-radius:12px;color:#fff;touch-action:none}
+  .dbtn:active{background:rgba(120,180,255,.4)}
+  .effect{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(255,215,94,.92);
+          color:#132; font-weight:bold;padding:4px 14px;border-radius:14px;font-size:14px;z-index:6}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="garland" id="garland"></div>
+  <h1>🎄 Новогодний лабиринт 🎄</h1>
+  <div id="hud" style="position:relative">
+    <span id="hudLevel">Уровень: —</span>
+    <span id="hudTime">Время: —</span>
+    <span id="hudScore">Подарки: —</span>
+    <div id="effectBox" class="effect" style="display:none"></div>
+  </div>
+  <div style="position:relative;display:inline-block">
+    <canvas id="cv"></canvas>
+    <div id="menu" class="overlay">
+      <h2>Новогодний лабиринт</h2>
+      <div id="levels"></div>
+      <button class="btn" id="btnContinue">Играть</button>
+      <div class="hint">Собери все подарки 🎁 — ёлка на выходе откроется.<br>
+      Снеговики-стражи ловят Деда Мороза! Найди снежок ❄️ (заморозка),<br>
+      колокольчик 🔔 (невидимость) и ёлочную игрушку ✨ (время и очки).<br>
+      Управление: стрелки / WASD или кнопки внизу.</div>
+    </div>
+    <div id="msg" class="overlay" style="display:none">
+      <h2 id="msgTitle"></h2>
+      <div id="msgText" style="margin-bottom:8px"></div>
+      <button class="btn" id="btnMsg">Ок</button>
+    </div>
+  </div>
+  <div id="dpad">
+    <div class="drow"><button class="dbtn" data-d="0" aria-label="Вверх">▲<br>вперёд</button></div>
+    <div class="drow">
+      <button class="dbtn" data-d="3" aria-label="Влево">◀<br>назад</button>
+      <button class="dbtn" data-d="2" aria-label="Вправо">▶<br>вперёд</button>
+    </div>
+    <div class="drow"><button class="dbtn" data-d="1" aria-label="Вниз">▼<br>назад</button></div>
+  </div>
+</div>
+<script>
+"use strict";
+// ---------- Константы ----------
+var N=1,E=2,S=4,W=8;                      // биты стен: север, восток, юг, запад
+var DIRS=[{dr:-1,dc:0,bit:N,opp:S},{dr:1,dc:0,bit:S,opp:N},{dr:0,dc:1,bit:E,opp:W},{dr:0,dc:-1,bit:W,opp:E}];
+var LEVELS=[
+ {name:"Заснеженный двор",   cols:11,rows:9, guards:2,time:70},
+ {name:"Зимний лес",         cols:13,rows:9, guards:3,time:85},
+ {name:"Ледяные пещеры",     cols:15,rows:11,guards:4,time:100},
+ {name:"Замёрзшие каналы",   cols:17,rows:11,guards:5,time:115},
+ {name:"Логово Снежного Короля",cols:19,rows:13,guards:6,time:130}
+];
+var KEYMAP={ArrowUp:0,KeyW:0,ArrowDown:1,KeyS:1,ArrowRight:2,KeyD:2,ArrowLeft:3,KeyA:3};
+var STEP_MS=110, TILE=34;
+var cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+
+// ---------- Состояние ----------
+var G=null, raf=null, lastT=0;
+var queue=[], held=[];
+var flakes=[];
+function newGame(level){
+  var L=LEVELS[level];
+  G={level:level,cols:L.cols,rows:L.rows,timeLeft:L.time,score:0,running:true,won:false,
+     grid:genMaze(L.cols,L.rows),player:{r:0,c:0,px:0,py:0,moving:false,prog:0,dr:0,dc:0},
+     guards:[],gifts:[],powers:[],exit:{r:L.rows-1,c:L.cols-1},
+     frozen:0,invisible:0,lastStep:0,lastGuard:0};
+  // стражи не ближе 4 клеток к игроку
+  var free=[];
+  for(var r=0;r<L.rows;r++)for(var c=0;c<L.cols;c++) if(r+c>=6) free.push({r:r,c:c});
+  shuffle(free);
+  for(var i=0;i<L.guards;i++) G.guards.push({r:free[i].r,c:free[i].c,px:free[i].c,py:free[i].r,cd:0});
+  // подарки: 8-12 штук в свободных клетках
+  var spots=free.slice(L.guards).filter(function(p){return !(p.r===G.exit.r&&p.c===G.exit.c);});
+  shuffle(spots);
+  var nGift=Math.min(8+level,spots.length);
+  for(i=0;i<nGift;i++) G.gifts.push({r:spots[i].r,c:spots[i].c});
+  // бонусы
+  var rest=spots.slice(nGift);
+  var kinds=["snowball","bell","toy"];
+  var nPow=Math.min(2+Math.floor(level/2),rest.length);
+  for(i=0;i<nPow;i++) G.powers.push({r:rest[i].r,c:rest[i].c,kind:kinds[(i+level)%kinds.length]});
+  resizeCanvas(); updateHud(); queue=[];held=[];
+}
+// ---------- Генерация лабиринта ----------
+function genMaze(cols,rows){
+  var g=[],r,c,i;
+  for(r=0;r<rows;r++){g.push([]);for(c=0;c<cols;c++)g[r].push(15);}
+  var st=[{r:0,c:0}],seen={};seen["0,0"]=1;
+  while(st.length){
+    var cur=st[st.length-1],opts=[];
+    for(i=0;i<4;i++){
+      var nr=cur.r+DIRS[i].dr,nc=cur.c+DIRS[i].dc;
+      if(nr<0||nc<0||nr>=rows||nc>=cols)continue;
+      if(seen[nr+","+nc])continue;
+      opts.push({nr:nr,nc:nc,dir:i});
+    }
+    if(!opts.length){st.pop();continue;}
+    var o=opts[Math.floor(Math.random()*opts.length)];
+    g[cur.r][cur.c]&=~DIRS[o.dir].bit;      // убираем стену у текущей клетки
+    g[o.nr][o.nc]&=~DIRS[o.dir].opp;        // И у соседней — проход сквозной с двух сторон!
+    seen[o.nr+","+o.nc]=1; st.push({r:o.nr,c:o.nc});
+  }
+  return g;
+}
+function canGo(r,c,d){var g=G.grid; if(g[r][c]&DIRS[d].bit)return false; return true;}
+// ---------- Ввод ----------
+addEventListener("keydown",function(e){
+  var d=KEYMAP[e.code]; if(d===undefined)return; e.preventDefault();
+  if(!held.includes(d))held.push(d);
+  if(queue.length<3&&!queue.includes(d))queue.push(d);
+});
+addEventListener("keyup",function(e){
+  var d=KEYMAP[e.code]; if(d===undefined)return;
+  var i=held.indexOf(d); if(i>=0)held.splice(i,1);
+});
+addEventListener("blur",function(){held=[];queue=[];});
+document.querySelectorAll(".dbtn").forEach(function(b){
+  var d=+b.dataset.d;
+  var down=function(e){e.preventDefault();
+    if(!held.includes(d))held.push(d);
+    if(queue.length<3&&!queue.includes(d))queue.push(d);};
+  var up=function(e){e.preventDefault();var i=held.indexOf(d);if(i>=0)held.splice(i,1);};
+  b.addEventListener("pointerdown",down);
+  b.addEventListener("pointerup",up);
+  b.addEventListener("pointerleave",up);
+  b.addEventListener("pointercancel",up);
+});
+// ---------- Логика ----------
+function tryMove(d){
+  var p=G.player;
+  if(!canGo(p.r,p.c,d))return;
+  p.moving=true;p.prog=0;p.dr=DIRS[d].dr;p.dc=DIRS[d].dc;
+}
+function update(dt){
+  if(!G||!G.running)return;
+  var p=G.player;
+  if(p.moving){
+    p.prog+=dt/STEP_MS;
+    if(p.prog>=1){
+      p.r+=p.dr;p.c+=p.dc;p.moving=false;p.px=p.c;p.py=p.r;
+      onCell();
+    }
+  }
+  if(!p.moving){
+    var d;
+    if(queue.length)d=queue.shift();
+    else if(held.length)d=held[held.length-1];
+    if(d!==undefined)tryMove(d);
+  }
+  // стражи
+  G.lastGuard+=dt;
+  var gstep=Math.max(260,460-G.level*30);
+  while(G.lastGuard>=gstep){
+    G.lastGuard-=gstep;
+    if(G.frozen>0)break;
+    G.guards.forEach(function(g){
+      var opts=[];
+      for(var i=0;i<4;i++) if(canGo(g.r,g.c,i)) opts.push(i);
+      if(!opts.length)return;
+      var pick;
+      if(G.invisible>0||Math.random()<0.35){
+        pick=opts[Math.floor(Math.random()*opts.length)];
+      }else{
+        opts.sort(function(a,b){
+          var da=Math.abs(g.r+DIRS[a].dr-p.r)+Math.abs(g.c+DIRS[a].dc-p.c);
+          var db=Math.abs(g.r+DIRS[b].dr-p.r)+Math.abs(g.c+DIRS[b].dc-p.c);
+          return da-db;});
+        pick=opts[0];
+      }
+      g.r+=DIRS[pick].dr;g.c+=DIRS[pick].dc;g.px=g.c;g.py=g.r;
+    });
+  }
+  if(G.frozen>0)G.frozen-=dt/1000;
+  if(G.invisible>0)G.invisible-=dt/1000;
+  G.timeLeft-=dt/1000;
+  if(G.timeLeft<=0){lose("⏰ Время вышло!");return;}
+  if(G.invisible<=0){
+    for(var i=0;i<G.guards.length;i++){
+      var g=G.guards[i];
+      if(g.r===p.r&&g.c===p.c){lose("Снеговик поймал Деда Мороза! ❄️");return;}
+    }
+  }
+}
+function onCell(){
+  var p=G.player;
+  for(var i=G.gifts.length-1;i>=0;i--){
+    var g=G.gifts[i];
+    if(g.r===p.r&&g.c===p.c){G.gifts.splice(i,1);G.score+=10;beep(660,.08);flash("+подарок! 🎁");}
+  }
+  for(i=G.powers.length-1;i>=0;i--){
+    var pw=G.powers[i];
+    if(pw.r===p.r&&pw.c===p.c){
+      G.powers.splice(i,1);
+      if(pw.kind==="snowball"){G.frozen=5;beep(440,.15);flash("Снежки! Стражи заморожены 5 сек ❄️");}
+      if(pw.kind==="bell"){G.invisible=3;beep(880,.15);flash("Колокольчик! Невидимость 3 сек 🔔");}
+      if(pw.kind==="toy"){G.timeLeft+=10;G.score+=50;beep(990,.12);flash("Игрушка: +10 сек, +50 очков ✨");}
+    }
+  }
+  updateHud();
+  if(!G.gifts.length&&p.r===G.exit.r&&p.c===G.exit.c)win();
+}
+function win(){
+  G.running=false;G.won=true;
+  if(G.level+1>progress())localStorage.setItem("mazeNY_progress",G.level+1);
+  if(G.level===LEVELS.length-1){
+    showMsg("🎉 Новогоднее чудо!","Все уровни пройдены! С Новым годом! 🎅✨","В меню");
+  }else showMsg("Уровень пройден!","Очки: "+G.score,"Следующий уровень");
+  beep(523,.12);setTimeout(function(){beep(659,.12);},130);setTimeout(function(){beep(784,.25);},260);
+}
+function lose(txt){
+  G.running=false;
+  showMsg("Ой!",txt,"Заново");
+}
+// ---------- Отрисовка ----------
+function resizeCanvas(){
+  cv.width=G.cols*TILE;cv.height=G.rows*TILE;
+}
+function draw(){
+  if(!G)return;
+  var p=G.player,t=performance.now();
+  ctx.clearRect(0,0,cv.width,cv.height);
+  // пол
+  for(var r=0;r<G.rows;r++)for(var c=0;c<G.cols;c++){
+    ctx.fillStyle=((r+c)%2)? "#12305c" : "#102b52";
+    ctx.fillRect(c*TILE,r*TILE,TILE,TILE);
+  }
+  // выход — ёлка
+  drawTree(G.exit.r,G.exit.c,!G.gifts.length);
+  // подарки
+  G.gifts.forEach(function(g){drawGift(g.r,g.c,t);});
+  // бонусы
+  G.powers.forEach(function(pw){drawPower(pw,t);});
+  // стражи
+  G.guards.forEach(function(g){drawGuard(g.r,g.c,t);});
+  // игрок — Дед Мороз (интерполяция шага)
+  var fx,fy;
+  if(p.moving){var k=Math.min(p.prog,1);
+    fy=(p.r+p.dr*k)*TILE; fx=(p.c+p.dc*k)*TILE;
+  }else{fy=p.r*TILE;fx=p.c*TILE;}
+  drawSanta(fy,fx,t);
+  // стены поверх всего
+  drawWalls();
+  // эффекты статусов
+  if(G.frozen>0){ctx.fillStyle="rgba(150,220,255,.14)";ctx.fillRect(0,0,cv.width,cv.height);}
+  drawSnow();
+}
+function drawWalls(){
+  var TH=6; // толщина стены
+  for(var r=0;r<G.rows;r++)for(var c=0;c<G.cols;c++){
+    var w=G.grid[r][c],x=c*TILE,y=r*TILE;
+    ctx.strokeStyle="#9fd8ff";
+    ctx.lineWidth=TH;ctx.lineCap="round";
+    ctx.beginPath();
+    if(w&N){ctx.moveTo(x,y);ctx.lineTo(x+TILE,y);}
+    if(w&S){ctx.moveTo(x,y+TILE);ctx.lineTo(x+TILE,y+TILE);}
+    if(w&W){ctx.moveTo(x,y);ctx.lineTo(x,y+TILE);}
+    if(w&E){ctx.moveTo(x+TILE,y);ctx.lineTo(x+TILE,y+TILE);}
+    ctx.stroke();
+    // снежная шапка на северных стенах
+    if(w&N){
+      ctx.fillStyle="#ffffff";
+      ctx.fillRect(x-1,y-TH/2,TILE+2,4);
+    }
+  }
+  // углы
+  for(r=0;r<=G.rows;r++)for(c=0;c<=G.cols;c++){
+    var has=false;
+    if(r<G.rows&&c<G.cols&&G.grid[r][c]&(N|W))has=true;
+    if(r>0&&c<G.cols&&G.grid[r-1][c]&(S|W))has=true;
+    if(r<G.rows&&c>0&&G.grid[r][c-1]&(N|E))has=true;
+    if(r>0&&c>0&&G.grid[r-1][c-1]&(S|E))has=true;
+    if(has){ctx.fillStyle="#9fd8ff";ctx.beginPath();ctx.arc(c*TILE,r*TILE,TH/2,0,7);ctx.fill();}
+  }
+}
+function drawSanta(y,x,t){
+  var cx=x+TILE/2,cy=y+TILE/2, bob=Math.sin(t/300)*1.5;
+  cy+=bob;
+  ctx.fillStyle="#d9352b";ctx.fillRect(cx-8,cy-4,16,13);           // тулуп
+  ctx.fillStyle="#fff";ctx.fillRect(cx-8,cy+7,16,3);               // оторочка
+  ctx.fillStyle="#20242c";ctx.fillRect(cx-6,cy+10,4,5);ctx.fillRect(cx+2,cy+10,4,5); // сапоги
+  ctx.fillStyle="#f3c39a";ctx.beginPath();ctx.arc(cx,cy-9,6,0,7);ctx.fill(); // лицо
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(cx,cy-5,4.5,0,Math.PI);ctx.fill();  // борода
+  ctx.fillStyle="#d9352b";ctx.beginPath();ctx.arc(cx,cy-13,6,Math.PI,0);ctx.fill(); // колпак
+  ctx.fillRect(cx-6,cy-14,12,2);
+  ctx.beginPath();ctx.arc(cx,cy-18,2.4,0,7);ctx.fill();            // помпон
+  ctx.fillStyle="#111";ctx.fillRect(cx-3.5,cy-10.5,2,2);ctx.fillRect(cx+1.5,cy-10.5,2,2); // глаза
+}
+function drawGuard(y,x,t){
+  var cx=x+TILE/2,cy=y+TILE/2;
+  if(G.frozen>0){ctx.fillStyle="rgba(150,220,255,.35)";ctx.beginPath();ctx.arc(cx,cy,14,0,7);ctx.fill();}
+  ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(cx,cy+3,8,0,7);ctx.fill();   // тело
+  ctx.beginPath();ctx.arc(cx,cy-7,6.5,0,7);ctx.fill();                       // голова
+  ctx.fillStyle="#c8382e";ctx.fillRect(cx-7,cy-3,14,3);                      // шарф
+  ctx.fillStyle="#111";
+  ctx.fillRect(cx-3.5,cy-9,2,2);ctx.fillRect(cx+1.5,cy-9,2,2);               // угольки
+  ctx.strokeStyle="#111";ctx.beginPath();                                    // хмурые брови
+  ctx.moveTo(cx-4,cy-11);ctx.lineTo(cx-1.5,cy-10);ctx.moveTo(cx+4,cy-11);ctx.lineTo(cx+1.5,cy-10);ctx.stroke();
+  ctx.fillStyle="#e8862e";ctx.beginPath();ctx.arc(cx,cy-6.5,1.6,0,7);ctx.fill(); // нос-морковка
+}
+function drawGift(y,x,t){
+  var cx=x+TILE/2,cy=y+TILE/2,s=1+0.08*Math.sin(t/260);
+  var w=13*s;
+  ctx.fillStyle="#c8382e";ctx.fillRect(cx-w/2,cy-w/2,w,w);
+  ctx.fillStyle="#ffd75e";ctx.fillRect(cx-1.5,cy-w/2,3,w);ctx.fillRect(cx-w/2,cy-1.5,w,3);
+  ctx.beginPath();ctx.arc(cx-3,cy-w/2-2,3,0,7);ctx.arc(cx+3,cy-w/2-2,3,0,7);ctx.fill();
+}
+function drawTree(y,x,open){
+  var cx=x+TILE/2,cy=y+TILE/2;
+  ctx.fillStyle="#5b3a1e";ctx.fillRect(cx-2,cy+5,4,7);
+  ctx.fillStyle="#1d7a35";
+  ctx.beginPath();ctx.moveTo(cx,cy-14);ctx.lineTo(cx-9,cy+2);ctx.lineTo(cx+9,cy+2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx,cy-8);ctx.lineTo(cx-11,cy+8);ctx.lineTo(cx+11,cy+8);ctx.fill();
+  if(open){
+    var g=ctx.createRadialGradient(cx,cy,4,cx,cy,26);
+    g.addColorStop(0,"rgba(255,235,120,.55)");g.addColorStop(1,"rgba(255,235,120,0)");
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,26,0,7);ctx.fill();
+    ctx.fillStyle="#ffd75e";ctx.beginPath();ctx.arc(cx,cy-16,3,0,7);ctx.fill();
+  }else{
+    ctx.fillStyle="rgba(255,255,255,.25)";ctx.font="9px sans-serif";ctx.textAlign="center";
+    ctx.fillText("🔒",cx,cy-16);
+  }
+}
+function drawPower(pw,t){
+  var cx=pw.c*TILE+TILE/2,cy=pw.r*TILE+TILE/2, s=1+0.12*Math.sin(t/180);
+  if(pw.kind==="snowball"){
+    ctx.fillStyle="#bfe6ff";ctx.beginPath();ctx.arc(cx,cy,7*s,0,7);ctx.fill();
+    ctx.fillStyle="#7fc3ef";ctx.beginPath();ctx.arc(cx-2,cy-2,3*s,0,7);ctx.fill();
+  }else if(pw.kind==="bell"){
+    ctx.fillStyle="#dfe7ef";ctx.beginPath();ctx.arc(cx,cy,7*s,Math.PI,0);ctx.fill();
+    ctx.fillRect(cx-7*s,cy,14*s,4);
+    ctx.fillStyle="#8a97a5";ctx.beginPath();ctx.arc(cx,cy+5,2,0,7);ctx.fill();
+  }else{
+    ctx.fillStyle="#ffd75e";ctx.beginPath();ctx.arc(cx,cy,7*s,0,7);ctx.fill();
+    ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(cx-2,cy-2,2,0,7);ctx.fill();
+  }
+}
+function drawSnow(){
+  if(flakes.length===0){for(var i=0;i<40;i++)flakes.push({x:Math.random()*cv.width,y:Math.random()*cv.height,s:1+Math.random()*2.2,v:.4+Math.random()*.8});}
+  ctx.fillStyle="rgba(255,255,255,.8)";
+  flakes.forEach(function(f){
+    f.y+=f.v;f.x+=Math.sin(f.y/40)*.3;
+    if(f.y>cv.height){f.y=-4;f.x=Math.random()*cv.width;}
+    ctx.beginPath();ctx.arc(f.x,f.y,f.s,0,7);ctx.fill();
+  });
+}
+// ---------- Цикл ----------
+function loop(t){
+  var dt=Math.min(t-lastT,80);lastT=t;
+  update(dt);draw();
+  raf=requestAnimationFrame(loop);
+}
+// ---------- UI ----------
+function updateHud(){
+  document.getElementById("hudLevel").textContent="Уровень "+(G.level+1)+": "+LEVELS[G.level].name;
+  document.getElementById("hudTime").textContent="Время: "+Math.max(0,Math.ceil(G.timeLeft))+" с";
+  document.getElementById("hudScore").textContent="Подарки: "+G.score+" (осталось "+G.gifts.length+")";
+}
+var flashTimer=null;
+function flash(txt){
+  var b=document.getElementById("effectBox");
+  b.textContent=txt;b.style.display="block";
+  clearTimeout(flashTimer);flashTimer=setTimeout(function(){b.style.display="none";},1600);
+}
+function showMsg(title,text,btnTxt){
+  document.getElementById("msgTitle").textContent=title;
+  document.getElementById("msgText").textContent=text;
+  var b=document.getElementById("btnMsg");
+  b.textContent=btnTxt;
+  b.onclick=function(){
+    document.getElementById("msg").style.display="none";
+    if(G.won&&G.level<LEVELS.length-1)startLevel(G.level+1);
+    else if(G.won)openMenu();
+    else startLevel(G.level);
+  };
+  document.getElementById("msg").style.display="flex";
+}
+function progress(){return +(localStorage.getItem("mazeNY_progress")||0);}
+function buildLevels(){
+  var box=document.getElementById("levels"),pr=progress();box.innerHTML="";
+  LEVELS.forEach(function(L,i){
+    var d=document.createElement("div");
+    d.className="lv"+(i<=pr?"":" locked");
+    d.innerHTML="<span>"+(i<=pr?"⭐ ":"🔒 ")+(i+1)+". "+L.name+"</span><span>"+(i<=pr?"открыт":"закрыт")+"</span>";
+    if(i<=pr)d.onclick=function(){openGame();startLevel(i);};
+    box.appendChild(d);
+  });
+}
+function openMenu(){
+  buildLevels();
+  document.getElementById("menu").style.display="flex";
+}
+function openGame(){
+  document.getElementById("menu").style.display="none";
+}
+function startLevel(i){
+  newGame(i);
+  if(raf)cancelAnimationFrame(raf);
+  lastT=performance.now();raf=requestAnimationFrame(loop);
+}
+document.getElementById("btnContinue").onclick=function(){
+  openGame();startLevel(Math.min(progress(),LEVELS.length-1));
+};
+// гирлянда
+(function(){
+  var g=document.getElementById("garland"),cols=["#ff5c5c","#ffd75e","#5cff8f","#6bb8ff"];
+  for(var i=0;i<12;i++){var b=document.createElement("div");b.className="bulb";
+    b.style.background=cols[i%4];b.style.animationDelay=(i*0.13)+"s";g.appendChild(b);}
+})();
+// звук
+var AC=null;
+function beep(f,dur){
+  try{
+    AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    var o=AC.createOscillator(),g=AC.createGain();
+    o.frequency.value=f;o.type="sine";
+    g.gain.setValueAtTime(.12,AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);
+    o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t;}return a;}
+openMenu();
+</script>
+</body>
+</html>
